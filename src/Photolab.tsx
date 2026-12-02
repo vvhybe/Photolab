@@ -23,10 +23,10 @@ import { download, load, render, type Picture } from "./picture";
  * photographs, fetched from vvhybe.com, and pressing and holding shows the original.
  */
 
-// 2022's blue: on its edges and its sliders; a deeper one under white words, a lighter one for words on
-// night and a deeper one on paper, so each reads
+// 2022's blue: on its edges and its sliders, deeper on paper so they stand out from it at 3:1; a deeper
+// one under white words, a lighter one for words on night and the deeper one on paper, so each reads
 const HUES =
-  "[--lab:#2589ff] [--lab-fill:#1a6fe0] [--lab-ink:#5aa2ff] light:[--lab-ink:#1662c4] [--magic:#b8860b] light:[--magic:#8a6508]";
+  "[--lab:#2589ff] light:[--lab:#1662c4] [--lab-fill:#1a6fe0] [--lab-ink:#5aa2ff] light:[--lab-ink:#1662c4] [--magic:#b8860b] light:[--magic:#8a6508]";
 // the one touch of other colour in the controls: the channel a slider raises
 const DOT: Partial<Record<FilterId, string>> = { red: "bg-[#ff453a]", green: "bg-[#30d158]", blue: "bg-[#0a84ff]" };
 

@@ -60,6 +60,27 @@ function expected(x: number, y: number, change: Partial<Settings>) {
 }
 const asDrawn = (x: number, y: number) => [...gradient(x, y), 255];
 
+/** The colours on screen at (x, y) of the viewport, as drawn: a screenshot, read back in the page. */
+async function colours(page: Page, points: [number, number][]) {
+  const shot = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ([b64, points]) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      return points.map(([x, y]) => Array.from(ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3)));
+    },
+    [shot, points] as const,
+  );
+}
+/** WCAG's contrast ratio between two sRGB colours. */
+function contrast(a: number[], b: number[]) {
+  const lin = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lum = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 test.beforeEach(async ({ page }) => {
   // nothing reaches the real vvhybe.com: a test that wants it serves it
   await page.route("https://vvhybe.com/**", (r) => r.abort());
@@ -442,6 +463,34 @@ test("a tall picture stands whole on the stage, and a wide one spans it", async 
   // (inside the stage's padding)
   expect(c.width).toBeGreaterThan(s.width * 0.8);
 });
+
+for (const scheme of ["dark", "light"] as const)
+  test(`on ${scheme === "dark" ? "night" : "paper"}, a slider and the photograph picked stand out at 3:1`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await serveVvhybe(page);
+    await page.goto("/");
+    await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+    const range = (await slider(page, "contrast").boundingBox())!; // at 50, its middle
+    const tile = (await slider(page, "contrast").locator("..").boundingBox())!;
+    const picked = page.getByRole("group", { name: "my photographs" }).getByRole("button", { name: "first light" });
+    const thumb = (await picked.boundingBox())!;
+    const y = range.y + range.height / 2;
+    const [fill, knob, track, ground, ring, around] = await colours(page, [
+      [range.x + range.width * 0.2, y], // filled, left of the thumb
+      [range.x + range.width / 2, y], // the thumb
+      [range.x + range.width * 0.85, y], // still to fill
+      [tile.x + tile.width / 2, tile.y + 3], // the tile they're on
+      [thumb.x - 1, thumb.y + thumb.height / 2], // the ring round the photograph picked
+      [thumb.x - 5, thumb.y + thumb.height / 2], // the ground round it
+    ]);
+    expect(contrast(fill, ground), "fill").toBeGreaterThanOrEqual(3);
+    expect(contrast(knob, ground), "thumb").toBeGreaterThanOrEqual(3);
+    expect(contrast(track, ground), "track").toBeGreaterThanOrEqual(3);
+    expect(contrast(ring, around), "ring").toBeGreaterThanOrEqual(3);
+  });
 
 test("on paper, the words in 2022's blue are a deeper blue, so they read", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
