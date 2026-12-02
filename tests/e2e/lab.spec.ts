@@ -1,0 +1,276 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { NEUTRAL, applyFilters, type Settings } from "../../src/filters";
+import { H, W, gradient, png } from "./png";
+
+// My photographs come from vvhybe.com, which lets only photolab.vvhybe.app read them. Here vvhybe.com is
+// played by the tests: a list of made-up photographs, each a gradient drawn at test time.
+
+const LIST = "https://vvhybe.com/art/photos.json";
+const picture = png(W, H, gradient);
+
+const photo = (slug: string, title: string) => ({
+  slug,
+  title,
+  alt: `${title}, a gradient`,
+  roll: "roll 01, the tests",
+  src: `https://vvhybe.com/art/photos/${slug}.png`,
+  thumb: `https://vvhybe.com/art/photos/${slug}-thumb.png`,
+  full: `https://vvhybe.com/art/photos/${slug}-full.png`,
+  width: W,
+  height: H,
+  page: `https://vvhybe.com/atelier/#moment-${slug}`,
+});
+const PHOTOS = [photo("first-light", "first light"), photo("second-look", "second look")];
+
+const CORS = { "Access-Control-Allow-Origin": "*" };
+const json = (route: Route, body: unknown) =>
+  route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(body) });
+
+/**
+ * vvhybe.com as photolab.vvhybe.app sees it: the list, and the pictures. (A response played here isn't held
+ * to CORS, so a picture vvhybe.com won't let be read is played as one that doesn't come.)
+ */
+async function serveVvhybe(page: Page, { pictures = true }: { pictures?: boolean } = {}) {
+  await page.route(LIST, (r) => json(r, { title: "stolen moments", photos: PHOTOS }));
+  await page.route("https://vvhybe.com/art/photos/*.png", (r) =>
+    pictures ? r.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: picture }) : r.abort(),
+  );
+}
+/** The rgb group folds away, as 2022's did: open it. */
+const openRgb = (page: Page) => page.getByText("rgb", { exact: true }).click();
+
+const canvas = (page: Page) => page.locator("canvas");
+const slider = (page: Page, name: string) => page.getByRole("slider", { name, exact: true });
+const status = (page: Page) => page.getByRole("status");
+
+/** The canvas's pixel at (x, y), as RGBA. */
+const pixel = (page: Page, x: number, y: number) =>
+  canvas(page).evaluate(
+    (c: HTMLCanvasElement, [x, y]) => Array.from(c.getContext("2d")!.getImageData(x, y, 1, 1).data),
+    [x, y],
+  );
+
+/** What the filters make of the gradient's pixel at (x, y), worked out here. */
+function expected(x: number, y: number, change: Partial<Settings>) {
+  const [r, g, b] = gradient(x, y);
+  const src = new Uint8ClampedArray([r, g, b, 255]);
+  const dst = new Uint8ClampedArray(4);
+  applyFilters(src, dst, { ...NEUTRAL, ...change });
+  return Array.from(dst);
+}
+const asDrawn = (x: number, y: number) => [...gradient(x, y), 255];
+
+test.beforeEach(async ({ page }) => {
+  // nothing reaches the real vvhybe.com: a test that wants it serves it
+  await page.route("https://vvhybe.com/**", (r) => r.abort());
+});
+
+test("it opens on my photographs, fetched from vvhybe.com", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.goto("/");
+  const gallery = page.getByRole("group", { name: "my photographs" });
+  await expect(gallery.getByRole("button")).toHaveCount(2);
+  await expect(gallery.getByRole("button", { name: "first light" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  expect(await pixel(page, 10, 10)).toEqual(asDrawn(10, 10));
+  await expect(page.getByText("roll 01, the tests")).toBeVisible();
+  await expect(page.getByRole("link", { name: "see it on vvhybe.com ↗" })).toHaveAttribute(
+    "href",
+    "https://vvhybe.com/atelier/#moment-first-light",
+  );
+  await expect(page.getByText("Photographs: my own, all rights reserved.")).toBeVisible();
+
+  await gallery.getByRole("button", { name: "second look" }).click();
+  await expect(page.getByRole("img", { name: "editing second look" })).toBeVisible();
+  await expect(gallery.getByRole("button", { name: "second look" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("it asks for the picture to edit and the thumbnails, never the full-size photograph", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  await serveVvhybe(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  expect(asked).toContain("https://vvhybe.com/art/photos/first-light.png");
+  expect(asked.filter((u) => u.includes("-full"))).toEqual([]);
+});
+
+test("a filter is plain arithmetic on the pixels: the canvas holds what it works out to", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  await slider(page, "swap").fill("100");
+  await expect.poll(() => pixel(page, 10, 10)).toEqual(expected(10, 10, { swap: 100 }));
+  await expect(slider(page, "red")).toBeHidden();
+  await openRgb(page);
+  await slider(page, "red").fill("30");
+  await slider(page, "grayscale").fill("60");
+  const change = { swap: 100, red: 30, grayscale: 60 };
+  await expect.poll(() => pixel(page, 50, 40)).toEqual(expected(50, 40, change));
+  expect(await pixel(page, 3, 7)).toEqual(expected(3, 7, change));
+});
+
+test("press and hold shows the original; let go and the edit comes back, by pointer or by key", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  await slider(page, "invert").fill("100");
+  const edited = expected(20, 20, { invert: 100 });
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+
+  const hold = page.getByRole("button", { name: "hold to see the original" });
+  await hold.hover();
+  await page.mouse.down();
+  await expect(page.getByRole("img", { name: "the original of first light" })).toBeVisible();
+  await expect(page.getByText("original", { exact: true })).toBeVisible();
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(asDrawn(20, 20));
+  await page.mouse.up();
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+  await expect(page.getByText("original", { exact: true })).toHaveCount(0);
+
+  await hold.focus();
+  await page.keyboard.down(" ");
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(asDrawn(20, 20));
+  await expect(hold).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.up(" ");
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+
+  // the picture itself can be held too
+  const box = (await canvas(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(asDrawn(20, 20));
+  await page.mouse.up();
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+});
+
+test("reset puts every filter back, and the focus stays where it was", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  const reset = page.getByRole("button", { name: "reset the filters" });
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await slider(page, "sepia").fill("80");
+  await slider(page, "brightness").fill("70");
+  await expect(reset).not.toHaveAttribute("aria-disabled");
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(slider(page, "sepia")).toHaveValue("0");
+  await expect(slider(page, "brightness")).toHaveValue("50");
+  await expect.poll(() => pixel(page, 30, 30)).toEqual(asDrawn(30, 30));
+  await expect(reset).toBeFocused();
+  await expect(status(page)).toHaveText("Every filter back where it started.");
+});
+
+test("a save is the whole picture, edited, named as 2022 named them", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  await slider(page, "reflect").fill("100");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "save" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("first-light-PL.png");
+  await expect(status(page)).toHaveText("Saved as first-light-PL.png.");
+  const { readFileSync } = await import("node:fs");
+  const file = readFileSync((await download.path())!);
+  expect(file.subarray(1, 4).toString("ascii")).toBe("PNG");
+  expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([W, H]);
+});
+
+test("without vvhybe.com it says so, and offers a picture of your own", async ({ page }) => {
+  await page.goto("/");
+  await expect(status(page)).toHaveText(
+    "My photographs couldn't be reached from here. Open a picture of your own, or drop one.",
+  );
+  await expect(page.getByText("drag and drop a picture here")).toBeVisible();
+  await expect(page.locator("label", { hasText: "open a picture" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "my photographs" })).toHaveCount(0);
+  await expect(slider(page, "swap")).toBeDisabled();
+});
+
+test("a list vvhybe.com can't give is no list at all", async ({ page }) => {
+  await page.route(LIST, (r) => r.fulfill({ status: 500, body: "down" }));
+  await page.goto("/");
+  await expect(status(page)).toHaveText(
+    "My photographs couldn't be reached from here. Open a picture of your own, or drop one.",
+  );
+});
+
+test("a photograph whose pixels can't be read here says so", async ({ page }) => {
+  await serveVvhybe(page, { pictures: false });
+  await page.goto("/");
+  await expect(status(page)).toHaveText(
+    "first light couldn't be opened here. Open a picture of your own, or drop one.",
+  );
+  await expect(page.getByText("drag and drop a picture here")).toBeVisible();
+});
+
+test("a picture of your own opens from a file, and saves", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("open a picture").setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: picture });
+  await expect(page.getByRole("img", { name: "editing mine.png" })).toBeVisible();
+  expect(await pixel(page, 5, 5)).toEqual(asDrawn(5, 5));
+  await expect(page.getByText("Drop a picture here, or open one: it stays on your device.")).toBeVisible();
+  await openRgb(page);
+  await slider(page, "blue").fill("50");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "save" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("mine-PL.png");
+});
+
+test("a picture of your own opens when it's dropped", async ({ page }) => {
+  await page.goto("/");
+  const dropped = await page.evaluateHandle((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "dropped.png", { type: "image/png" }));
+    return dt;
+  }, picture.toString("base64"));
+  await page.dispatchEvent("[data-drop]", "dragover", { dataTransfer: dropped });
+  await page.dispatchEvent("[data-drop]", "drop", { dataTransfer: dropped });
+  await expect(page.getByRole("img", { name: "editing dropped.png" })).toBeVisible();
+  expect(await pixel(page, 40, 30)).toEqual(asDrawn(40, 30));
+});
+
+test("a file that isn't a picture is turned away, with why", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("open a picture")
+    .setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  await expect(status(page)).toHaveText(
+    "notes.txt isn't a picture photolab can open (png, jpeg, webp, gif, svg, bmp, ico).",
+  );
+});
+
+test("a screen reader hears every message: the status is in the page from the start", async ({ page }) => {
+  await page.route(LIST, () => new Promise(() => {})); // the list never comes
+  await page.goto("/");
+  await expect(status(page)).toHaveCount(1);
+  await expect(status(page)).toHaveText("");
+  await expect(page.getByText("developing…")).toBeVisible();
+});
+
+test("the lab fits a 320 px phone", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const box = (await canvas(page).boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+});
+
+test("on paper, the words in 2022's blue are a deeper blue, so they read", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const ink = page.getByText("drag and drop a picture here");
+  await expect(ink).toBeVisible();
+  expect(await ink.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(22, 98, 196)");
+});
