@@ -279,8 +279,10 @@ export function Photolab() {
                 role="img"
                 aria-label={picture ? `${peek ? "the original of" : "editing"} ${picture.title}` : undefined}
                 {...hold}
+                // a finger held still shows the original; one that moves scrolls the page as anywhere else
+                // (the scroll cancels the hold), and a long press brings up no menu
                 className={cx(
-                  "max-h-full max-w-full cursor-pointer touch-none rounded-sm shadow-[0_8px_30px_rgb(0_0_0/0.35)] select-none",
+                  "max-h-full max-w-full cursor-pointer touch-manipulation rounded-sm shadow-[0_8px_30px_rgb(0_0_0/0.35)] select-none [-webkit-touch-callout:none]",
                   !picture && "hidden",
                 )}
               />

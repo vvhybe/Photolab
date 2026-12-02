@@ -145,6 +145,34 @@ test("press and hold shows the original; let go and the edit comes back, by poin
   await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
 });
 
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+
+  test("a finger held still shows the original; one that moves scrolls the page", async ({ page }) => {
+    await serveVvhybe(page);
+    await page.goto("/");
+    await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+    await slider(page, "invert").fill("100");
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect.poll(() => pixel(page, 20, 20)).toEqual(expected(20, 20, { invert: 100 }));
+    const box = (await canvas(page).boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const touch = await page.context().newCDPSession(page);
+
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await expect.poll(() => pixel(page, 20, 20)).toEqual(asDrawn(20, 20));
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => pixel(page, 20, 20)).toEqual(expected(20, 20, { invert: 100 }));
+
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    for (let dy = 20; dy <= 160; dy += 20)
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...at, y: at.y - dy }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect.poll(() => pixel(page, 20, 20)).toEqual(expected(20, 20, { invert: 100 }));
+  });
+});
+
 test("reset puts every filter back, and the focus stays where it was", async ({ page }) => {
   await serveVvhybe(page);
   await page.goto("/");
