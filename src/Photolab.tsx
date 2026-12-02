@@ -327,6 +327,8 @@ export function Photolab() {
                 ref={canvasRef}
                 role="img"
                 aria-label={picture ? `${peek ? "the original of" : "editing"} ${picture.title}` : undefined}
+                // what's in one of my photographs, from the list, for a screen reader
+                aria-description={picture?.photo?.alt}
                 {...hold}
                 // a finger held still shows the original; one that moves scrolls the page as anywhere else
                 // (the scroll cancels the hold), and a long press brings up no menu

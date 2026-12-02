@@ -94,6 +94,9 @@ test("it opens on my photographs, fetched from vvhybe.com", async ({ page }) => 
   await expect(gallery.getByRole("button", { name: "first light" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
   expect(await pixel(page, 10, 10)).toEqual(asDrawn(10, 10));
+  await expect(page.getByRole("img", { name: "editing first light" })).toHaveAccessibleDescription(
+    "first light, a gradient",
+  );
   await expect(page.getByText("roll 01, the tests")).toBeVisible();
   await expect(page.getByRole("link", { name: "see it on vvhybe.com ↗" })).toHaveAttribute(
     "href",
@@ -321,6 +324,7 @@ test("a picture of your own opens from a file, and saves", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("open a picture").setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: picture });
   await expect(page.getByRole("img", { name: "editing mine.png" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "editing mine.png" })).toHaveAccessibleDescription("");
   expect(await pixel(page, 5, 5)).toEqual(asDrawn(5, 5));
   await expect(page.getByText("Drop a picture here, or open one: it stays on your device.")).toBeVisible();
   await openRgb(page);
