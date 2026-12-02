@@ -1,0 +1,16 @@
+Scope: the MIT license in LICENSE covers the source code only.
+
+The app icon and the vvhybe name and mark are NOT covered and remain all
+rights reserved. Copyright (c) 2022-2026 Yassine Bouba (vvhybe).
+
+My photographs are NOT covered either, and are not in this repository:
+the app loads them from vvhybe.com when it runs. They remain all rights
+reserved, and so does any edit of them. Copyright (c) Yassine Bouba
+(vvhybe).
+
+The fonts are under the SIL Open Font License: Funnel Sans, which the app
+serves (bundled from @fontsource-variable/funnel-sans), and the fonts in
+assets/fonts, which draw the social card (assets/fonts/Funnel-OFL.txt).
+
+The version first built in 2022, at the `original` tag, was published
+without a licence.
