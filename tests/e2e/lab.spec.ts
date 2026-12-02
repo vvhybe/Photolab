@@ -267,6 +267,37 @@ test("the lab fits a 320 px phone", async ({ page }) => {
   expect(box.x + box.width).toBeLessThanOrEqual(320);
 });
 
+test("a tall picture stands whole on the stage, and a wide one spans it", async ({ page }) => {
+  await page.goto("/");
+  await expect(status(page)).toContainText("couldn't be reached");
+  const stage = page.locator("[data-drop]");
+  const fits = async () => {
+    const [c, s] = [(await canvas(page).boundingBox())!, (await stage.boundingBox())!];
+    expect(c.y).toBeGreaterThanOrEqual(s.y);
+    expect(c.y + c.height).toBeLessThanOrEqual(s.y + s.height);
+    expect(c.x).toBeGreaterThanOrEqual(s.x);
+    expect(c.x + c.width).toBeLessThanOrEqual(s.x + s.width);
+    return [c, s];
+  };
+  const open = async (name: string, width: number, height: number) => {
+    await page.getByLabel("open a picture").setInputFiles({
+      name,
+      mimeType: "image/png",
+      buffer: png(width, height, () => [90, 120, 150]),
+    });
+    await expect(page.getByRole("img", { name: `editing ${name}` })).toBeVisible();
+  };
+
+  await open("tall.png", 300, 1600);
+  const [, wide] = await fits();
+  await open("wide.png", 1600, 400);
+  const [c, s] = await fits();
+  // the stage keeps the page's width, whatever the picture before it
+  expect(s.width).toBe(wide.width);
+  // (inside the stage's padding)
+  expect(c.width).toBeGreaterThan(s.width * 0.8);
+});
+
 test("on paper, the words in 2022's blue are a deeper blue, so they read", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");

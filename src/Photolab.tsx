@@ -263,10 +263,11 @@ export function Photolab() {
           <section aria-label="the picture" className="grid min-w-0 content-start gap-3">
             <div
               data-drop
-              // with a picture, the stage takes its shape, as tall as the screen allows: no empty bands on a phone
+              // with a picture, the stage takes its shape, as tall as the screen allows: no empty bands on a phone.
+              // Its width is set, so a tall picture's cap on the height never narrows it.
               style={picture ? { aspectRatio: `${picture.original.width} / ${picture.original.height}` } : undefined}
               className={cx(
-                "relative grid min-h-0 place-items-center overflow-hidden rounded-2xl bg-fg/[0.03] p-3",
+                "relative flex min-h-0 w-full items-center justify-center overflow-hidden rounded-2xl bg-fg/[0.03] p-3",
                 picture
                   ? "max-h-[min(58svh,30rem)] border border-edge md:max-h-[min(68svh,40rem)]"
                   : "h-[min(58svh,30rem)] border-2 border-dashed border-(--lab) md:h-[min(68svh,40rem)]",
