@@ -103,6 +103,8 @@ test("it opens on my photographs, fetched from vvhybe.com", async ({ page }) => 
     "https://vvhybe.com/atelier/#moment-first-light",
   );
   await expect(page.getByText("Photographs: my own, all rights reserved.")).toBeVisible();
+  // a save is allowed, and promises nothing an edit can't keep (a filter can wash out a mark)
+  await expect(page.getByText("Save an edit if you like: the photograph stays mine.")).toBeVisible();
 
   await gallery.getByRole("button", { name: "second look" }).click();
   await expect(page.getByRole("img", { name: "editing second look" })).toBeVisible();

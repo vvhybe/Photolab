@@ -401,7 +401,7 @@ export function Photolab() {
                   >
                     see it on vvhybe.com ↗
                   </a>{" "}
-                  Save an edit and its © comes with it.
+                  Save an edit if you like: the photograph stays mine.
                 </>
               ) : (
                 "Drop a picture here, or open one: it stays on your device."

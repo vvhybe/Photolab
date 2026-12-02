@@ -17,8 +17,9 @@ A photo editor whose filters are plain arithmetic on the pixels.
   starts over from a copy of the original's pixels, so the original is never edited.
 - Press and hold the picture, or the "hold to see the original" button with Space or Enter, to see the original;
   let go and the edit comes back.
-- Saves the whole picture, edited, named as 2022 named it (`name-PL.png`). An edit of one of my photographs is still
-  mine: its © comes with it.
+- Saves the whole picture, edited, named as 2022 named it: `name-PL`, in the picture's own type, so my photographs
+  save as `.jpg` (a type the browser can't write saves as `.png`). Save an edit of one of my photographs if you
+  like: the photograph stays mine.
 - Night by default, paper when your device is in light mode. Installs to a home screen.
 
 ## What it kept, and what's new
