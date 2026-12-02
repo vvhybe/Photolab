@@ -21,6 +21,23 @@ describe("the filters", () => {
     expect(run({ grayscale: 100 })).toEqual([117, 117, 117, 77]);
   });
 
+  it("leave every grey as it is where they only take colour away or add it", () => {
+    // a grey has no colour to take away or to add: grayscale and saturation must leave all 256 alone
+    const greys = new Uint8ClampedArray(256 * 4);
+    for (let g = 0; g < 256; g++) greys.set([g, g, g, 255], g * 4);
+    for (const change of [
+      { grayscale: 100 },
+      { grayscale: 37 },
+      { saturation: 0 },
+      { saturation: 75 },
+      { saturation: 100 },
+    ]) {
+      const out = new Uint8ClampedArray(greys.length);
+      applyFilters(greys, out, { ...NEUTRAL, ...change });
+      expect([...out], JSON.stringify(change)).toEqual([...greys]);
+    }
+  });
+
   it("invert: every channel from 255", () => {
     expect(run({ invert: 100 })).toEqual([55, 155, 205, 77]);
   });

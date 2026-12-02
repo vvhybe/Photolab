@@ -31,8 +31,12 @@ export type Settings = Record<FilterId, number>;
 type Px = [number, number, number];
 type Filter = (p: Px, v: number) => void;
 
-/** Rounds down and keeps a value within a byte, as 2022's clamp() did. */
-const byte = (v: number) => Math.max(0, Math.min(Math.floor(v), 255));
+/**
+ * Rounds down and keeps a value within a byte, as 2022's clamp() did. The weights in grayscale and
+ * saturation add up to one, but not quite in floating point: a grey would come out a hair under itself
+ * and round down a level. The nudge lets a value that's a whole number in exact arithmetic stay one.
+ */
+const byte = (v: number) => Math.max(0, Math.min(Math.floor(v + 1e-9), 255));
 
 /** Moves the pixel `share` of the way (0..1) towards the colour [r, g, b]. */
 function mix(p: Px, r: number, g: number, b: number, share: number) {
