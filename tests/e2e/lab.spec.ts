@@ -142,7 +142,9 @@ test("a photograph on its way says so, and is marked as the one chosen at once",
     if (!name.includes("-thumb")) await new Promise<void>((go) => held.set(name, go));
     await r.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: picture });
   });
-  await page.goto("/");
+  // an image on its way holds the page's load event, and this one waits for the test to let it go:
+  // waiting for load would wait for ever (it did against the live site, where the photograph is asked for sooner)
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   const gallery = page.getByRole("group", { name: "my photographs" });
   const stage = page.locator("[data-drop]");
 
