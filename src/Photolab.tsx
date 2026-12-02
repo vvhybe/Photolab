@@ -31,6 +31,9 @@ const HUES =
 // the one touch of other colour in the controls: the channel a slider raises
 const DOT: Partial<Record<FilterId, string>> = { red: "bg-[#ff453a]", green: "bg-[#30d158]", blue: "bg-[#0a84ff]" };
 
+/** how long the list of my photographs is waited for */
+const LIST_WAIT = 8_000;
+
 const GROUPS: { id: Group[]; title: string; open: boolean }[] = [
   { id: ["tone", "magic"], title: "filters", open: true },
   { id: ["channels"], title: "rgb", open: false },
@@ -136,19 +139,31 @@ export function Photolab() {
   // my photographs: their list from vvhybe.com, and the first of them on the board
   useEffect(() => {
     const stop = new AbortController();
+    // a list that hasn't come in LIST_WAIT isn't coming
+    const late = window.setTimeout(() => stop.abort(new DOMException("late", "TimeoutError")), LIST_WAIT);
+    // what went wrong is said only if the visitor hasn't moved on to a picture of their own
+    const say = (message: string) => {
+      if (asked.current === 0) setNotice(`${message} Open a picture of your own, or drop one.`);
+    };
     fetch(PHOTOS_URL, { signal: stop.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data: unknown) => {
         const list = readList(data);
         setPhotos(list);
-        if (list.length && asked.current === 0) void openPhoto(list[0]);
+        if (!list.length) say("There are no photographs of mine to open just now.");
+        else if (asked.current === 0) void openPhoto(list[0]);
       })
       .catch(() => {
-        if (stop.signal.aborted) return;
+        const timedOut = (stop.signal.reason as Error | undefined)?.name === "TimeoutError";
+        if (stop.signal.aborted && !timedOut) return; // gone from the page
         setPhotos([]);
-        setNotice("My photographs couldn't be reached from here. Open a picture of your own, or drop one.");
-      });
-    return () => stop.abort();
+        say(timedOut ? "My photographs took too long to come." : "My photographs couldn't be reached from here.");
+      })
+      .finally(() => window.clearTimeout(late));
+    return () => {
+      window.clearTimeout(late);
+      stop.abort();
+    };
   }, [openPhoto]);
 
   useEffect(

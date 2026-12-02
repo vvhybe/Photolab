@@ -297,11 +297,30 @@ test("a file that isn't a picture is turned away, with why", async ({ page }) =>
 });
 
 test("a screen reader hears every message: the status is in the page from the start", async ({ page }) => {
+  await page.clock.install();
   await page.route(LIST, () => new Promise(() => {})); // the list never comes
   await page.goto("/");
   await expect(status(page)).toHaveCount(1);
   await expect(status(page)).toHaveText("");
   await expect(page.getByText("developing…")).toBeVisible();
+  // and a list that doesn't come isn't waited for forever
+  await page.clock.runFor(8_000);
+  await expect(status(page)).toHaveText(
+    "My photographs took too long to come. Open a picture of your own, or drop one.",
+  );
+  await expect(page.locator("[data-drop]").getByRole("button", { name: "open a picture" })).toBeVisible();
+});
+
+test("a list with nothing in it that can be opened says so", async ({ page }) => {
+  for (const photos of [[], [{ ...PHOTOS[0], src: "http://vvhybe.com/art/photos/first-light.png" }, { slug: "x" }]]) {
+    await page.unrouteAll();
+    await page.route(LIST, (r) => json(r, { title: "stolen moments", photos }));
+    await page.goto("/");
+    await expect(status(page)).toHaveText(
+      "There are no photographs of mine to open just now. Open a picture of your own, or drop one.",
+    );
+    await expect(page.locator("[data-drop]").getByRole("button", { name: "open a picture" })).toBeVisible();
+  }
 });
 
 test("the lab fits a 320 px phone", async ({ page }) => {
