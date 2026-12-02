@@ -9,17 +9,20 @@ A photo editor whose filters are plain arithmetic on the pixels.
 ## What it does
 
 - Opens on my photographs, with each one's title and roll, and a link to it on [vvhybe.com](https://vvhybe.com).
-  Or open a picture of your own, or drop one on the board: it stays on your device.
+  Or open a picture of your own, or drop one anywhere on the page: it stays on your device.
 - Brightness, contrast, saturation, grayscale (by BT.709 luma), sepia and invert, the red, green and blue channels,
   and two filters of my own: **swap** turns the channels round (red takes green, green takes blue, blue takes red),
   and **reflect** inverts them, turned the same way.
 - Every filter is worked out here, pixel by pixel (`src/filters.ts`): no canvas filters, no libraries. Every change
   starts over from a copy of the original's pixels, so the original is never edited.
 - Press and hold the picture, or the "hold to see the original" button with Space or Enter, to see the original;
-  let go and the edit comes back.
-- Saves the whole picture, edited, named as 2022 named it: `name-PL`, in the picture's own type, so my photographs
-  save as `.jpg` (a type the browser can't write saves as `.png`). Save an edit of one of my photographs if you
-  like: the photograph stays mine.
+  let go and the edit comes back. With a screen reader, voice control or a switch, which click rather than hold,
+  the button turns the original on and off.
+- The sliders stay where they are when you pick another picture, as they did in 2022, so one edit can be tried
+  across a roll.
+- Saves the whole picture, edited, up to 8192 px a side or 16 megapixels, named as 2022 named it: `name-PL`, in
+  the picture's own type, so my photographs save as `.jpg` (a type the browser can't write saves as `.png`). Save
+  an edit of one of my photographs if you like: the photograph stays mine.
 - Night by default, paper when your device is in light mode. Installs to a home screen.
 
 ## What it kept, and what's new
@@ -30,8 +33,8 @@ already worked out by hand, grayscale already weighted by BT.709 luma, and every
 the original's pixels. That's still its signature, with the blue cloud to drop a picture on, and the `-PL` on a
 saved file.
 
-New since then: my photographs to start on, pressing and holding for the original, by pointer or by key, opening a
-picture as well as dropping one, light mode, a rebuild in Vite, React and TypeScript, and tests. The filters are
+New since then: my photographs to start on, pressing and holding for the original, by pointer, touch or key, opening
+a picture as well as dropping one, light mode, a rebuild in Vite, React and TypeScript, and tests. The filters are
 tested on their own, and the browser tests read the canvas back to check every pixel is what the arithmetic says.
 
 It keeps nothing now. 2022 kept your picture and your sliders in `localStorage`, which only held small pictures;
@@ -44,8 +47,9 @@ tag.
 
 My photographs aren't in this repository, and they aren't covered by its licence: they're all rights reserved. The
 app reads their list from `https://vvhybe.com/art/photos.json` when it opens, and each picture from vvhybe.com,
-which lets only photolab.vvhybe.app read them. It works on the list's `src` (no bigger than 1600 px a side), never
-the full-size photograph.
+which lets only photolab.vvhybe.app read them. It takes the list's `src`, the size the atelier shows (up to 1200 px
+wide), and edits it at up to 1600 px a side; never the full-size photograph. It takes pictures only from
+vvhybe.com's photographs, and gives up on the list after eight seconds.
 
 Anywhere else (running it yourself, a preview, the tests) the photographs can't be read, and the app says so and
 offers a picture of your own. The tests play vvhybe.com themselves, with a gradient drawn at test time.
