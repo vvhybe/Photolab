@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+  <!-- photolab's 2022 logo, redrawn as vectors so the 512 px icon stays sharp (the 300 px original is in the original tag) -->
+  <rect x="9" y="10" width="282" height="282" rx="80" fill="#0184ff"/>
+  <rect x="18" y="19" width="264" height="264" rx="71" fill="#121317"/>
+  <g fill="none" stroke="#0091ff" stroke-width="16">
+    <path d="M88 226V96H130A32.5 32.5 0 0 1 130 161H88"/>
+    <path d="M202.5 76V198A23 23 0 0 0 225.5 221H234"/>
+  </g>
+</svg>

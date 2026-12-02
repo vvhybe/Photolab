@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- the card photolab.vvhybe.app shares, rendered to public/og.png with resvg (see the README):
+       a picture's red, green and blue pulled apart, and the sliders that do it. No photograph of mine. -->
+  <rect width="1200" height="630" fill="#070708"/>
+  <rect x="80" y="115" width="400" height="400" rx="28" fill="#121317" stroke="#2589ff" stroke-width="3"/>
+  <g style="isolation:isolate">
+    <circle cx="245" cy="275" r="105" fill="#ff2d2d" style="mix-blend-mode:screen"/>
+    <circle cx="320" cy="275" r="105" fill="#2dff5a" style="mix-blend-mode:screen"/>
+    <circle cx="282" cy="345" r="105" fill="#2d6bff" style="mix-blend-mode:screen"/>
+  </g>
+  <text x="560" y="230" font-family="Funnel Display" font-weight="600" font-size="96" fill="#ecebe6" letter-spacing="-2">photolab</text>
+  <text x="564" y="290" font-family="Funnel Sans" font-weight="450" font-size="34" fill="#8d8c88">A photo editor whose filters are plain</text>
+  <text x="564" y="334" font-family="Funnel Sans" font-weight="450" font-size="34" fill="#8d8c88">arithmetic on the pixels.</text>
+  <g font-family="Funnel Sans" font-weight="450" font-size="24" fill="#8d8c88">
+    <circle cx="570" cy="392" r="6" fill="#ff453a"/>
+    <text x="586" y="400">red</text>
+    <rect x="680" y="391" width="380" height="4" rx="2" fill="#2a2a28"/>
+    <rect x="680" y="391" width="250" height="4" rx="2" fill="#2589ff"/>
+    <circle cx="930" cy="393" r="11" fill="#2589ff"/>
+    <circle cx="570" cy="436" r="6" fill="#30d158"/>
+    <text x="586" y="444">green</text>
+    <rect x="680" y="435" width="380" height="4" rx="2" fill="#2a2a28"/>
+    <rect x="680" y="435" width="90" height="4" rx="2" fill="#2589ff"/>
+    <circle cx="770" cy="437" r="11" fill="#2589ff"/>
+    <circle cx="570" cy="480" r="6" fill="#0a84ff"/>
+    <text x="586" y="488">blue</text>
+    <rect x="680" y="479" width="380" height="4" rx="2" fill="#2a2a28"/>
+    <rect x="680" y="479" width="320" height="4" rx="2" fill="#2589ff"/>
+    <circle cx="1000" cy="481" r="11" fill="#2589ff"/>
+  </g>
+  <text x="564" y="566" font-family="Funnel Sans" font-weight="450" font-size="26" fill="#8d8c88">photolab.vvhybe.app · a vvhybe app</text>
+</svg>
