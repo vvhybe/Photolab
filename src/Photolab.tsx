@@ -89,6 +89,8 @@ export function Photolab() {
   const [notice, setNotice] = useState("");
   const [over, setOver] = useState(false);
   const [saving, setSaving] = useState(false);
+  // a picture on its way: which of my photographs it is, if it's one of them
+  const [pending, setPending] = useState<{ slug?: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const shown = useRef<ImageData | null>(null);
@@ -100,6 +102,9 @@ export function Photolab() {
 
   const open = useCallback(async (src: string, meta: Omit<Picture, "src" | "image" | "original">) => {
     const n = ++asked.current;
+    // said at once, and the choice marked: a photograph can take a while on a slow link
+    setPending({ slug: meta.photo?.slug });
+    setNotice(`developing ${meta.title}…`);
     try {
       const next = await load(src, meta);
       if (n !== asked.current) return false;
@@ -114,6 +119,8 @@ export function Photolab() {
             : `${meta.title} couldn't be read as a picture.`,
         );
       return false;
+    } finally {
+      if (n === asked.current) setPending(null);
     }
   }, []);
 
@@ -309,7 +316,7 @@ export function Photolab() {
               )}
               {!picture && (
                 <div className="grid justify-items-center gap-4 text-center">
-                  {photos === null ? (
+                  {photos === null || pending ? (
                     <p className="text-sm text-dim">developing…</p>
                   ) : (
                     <>
@@ -378,7 +385,11 @@ export function Photolab() {
             </p>
 
             {photos && photos.length > 0 && (
-              <Gallery photos={photos} current={picture?.photo?.slug} onPick={(p) => void openPhoto(p)} />
+              <Gallery
+                photos={photos}
+                current={pending ? pending.slug : picture?.photo?.slug}
+                onPick={(p) => void openPhoto(p)}
+              />
             )}
           </section>
 

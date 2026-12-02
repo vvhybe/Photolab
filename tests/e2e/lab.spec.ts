@@ -85,6 +85,40 @@ test("it opens on my photographs, fetched from vvhybe.com", async ({ page }) => 
   await expect(gallery.getByRole("button", { name: "second look" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("a photograph on its way says so, and is marked as the one chosen at once", async ({ page }) => {
+  const held = new Map<string, () => void>();
+  await page.route(LIST, (r) => json(r, { title: "stolen moments", photos: PHOTOS }));
+  await page.route("https://vvhybe.com/art/photos/*.png", async (r) => {
+    const name = new URL(r.request().url()).pathname.split("/").pop()!;
+    if (!name.includes("-thumb")) await new Promise<void>((go) => held.set(name, go));
+    await r.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: picture });
+  });
+  await page.goto("/");
+  const gallery = page.getByRole("group", { name: "my photographs" });
+  const stage = page.locator("[data-drop]");
+
+  // the first, before it's decoded: no drop zone yet
+  await expect(status(page)).toHaveText("developing first light…");
+  await expect(stage.getByText("developing…")).toBeVisible();
+  await expect(stage.getByText("drag and drop a picture here")).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: "first light" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => held.has("first-light.png")).toBe(true);
+  held.get("first-light.png")!();
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  await expect(status(page)).toHaveText("");
+
+  // another, on a slow link: chosen at once, while the one before stays on the board
+  await gallery.getByRole("button", { name: "second look" }).click();
+  await expect(gallery.getByRole("button", { name: "second look" })).toHaveAttribute("aria-pressed", "true");
+  await expect(gallery.getByRole("button", { name: "first light" })).toHaveAttribute("aria-pressed", "false");
+  await expect(status(page)).toHaveText("developing second look…");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  await expect.poll(() => held.has("second-look.png")).toBe(true);
+  held.get("second-look.png")!();
+  await expect(page.getByRole("img", { name: "editing second look" })).toBeVisible();
+  await expect(status(page)).toHaveText("");
+});
+
 test("it asks for the picture to edit and the thumbnails, never the full-size photograph", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => asked.push(r.url()));
