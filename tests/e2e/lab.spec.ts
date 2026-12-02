@@ -73,6 +73,29 @@ async function colours(page: Page, points: [number, number][]) {
     [shot, points] as const,
   );
 }
+/** A saved file as the browser decodes it: its size, and its pixel at (x, y). */
+async function decode(page: Page, file: Buffer, type: string, [x, y]: [number, number]) {
+  return page.evaluate(
+    async ([b64, type, x, y]) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type }));
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      return { width: bitmap.width, height: bitmap.height, at: Array.from(ctx.getImageData(x, y, 1, 1).data) };
+    },
+    [file.toString("base64"), type, x, y] as const,
+  );
+}
+/** Saves, and hands back the file and what it was called. */
+async function save(page: Page) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "save" }).click(),
+  ]);
+  const { readFileSync } = await import("node:fs");
+  return { name: download.suggestedFilename(), file: readFileSync((await download.path())!) };
+}
+
 /** WCAG's contrast ratio between two sRGB colours. */
 function contrast(a: number[], b: number[]) {
   const lin = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -93,7 +116,7 @@ test("it opens on my photographs, fetched from vvhybe.com", async ({ page }) => 
   await expect(gallery.getByRole("button")).toHaveCount(2);
   await expect(gallery.getByRole("button", { name: "first light" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
-  expect(await pixel(page, 10, 10)).toEqual(asDrawn(10, 10));
+  await expect.poll(() => pixel(page, 10, 10)).toEqual(asDrawn(10, 10));
   await expect(page.getByRole("img", { name: "editing first light" })).toHaveAccessibleDescription(
     "first light, a gradient",
   );
@@ -167,7 +190,7 @@ test("a filter is plain arithmetic on the pixels: the canvas holds what it works
   await slider(page, "grayscale").fill("60");
   const change = { swap: 100, red: 30, grayscale: 60 };
   await expect.poll(() => pixel(page, 50, 40)).toEqual(expected(50, 40, change));
-  expect(await pixel(page, 3, 7)).toEqual(expected(3, 7, change));
+  await expect.poll(() => pixel(page, 3, 7)).toEqual(expected(3, 7, change));
 });
 
 test("press and hold shows the original; let go and the edit comes back, by pointer or by key", async ({ page }) => {
@@ -282,16 +305,86 @@ test("a save is the whole picture, edited, named as 2022 named them", async ({ p
   await page.goto("/");
   await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
   await slider(page, "reflect").fill("100");
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "save" }).click(),
-  ]);
-  expect(download.suggestedFilename()).toBe("first-light-PL.png");
+  const { name, file } = await save(page);
+  expect(name).toBe("first-light-PL.png");
   await expect(status(page)).toHaveText("Saved as first-light-PL.png.");
-  const { readFileSync } = await import("node:fs");
-  const file = readFileSync((await download.path())!);
   expect(file.subarray(1, 4).toString("ascii")).toBe("PNG");
-  expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([W, H]);
+  // the edit, not the original: what the arithmetic makes of the picture's own pixels
+  const saved = await decode(page, file, "image/png", [20, 30]);
+  expect(saved).toEqual({ width: W, height: H, at: expected(20, 30, { reflect: 100 }) });
+});
+
+test("a photograph that's a JPEG, as all of mine are, opens, edits and saves as one", async ({ page }) => {
+  // a JPEG of the gradient, made by the browser: the tests carry no photograph
+  const jpeg = Buffer.from(
+    await page.evaluate(
+      async ([w, h]) => {
+        const ctx = new OffscreenCanvas(w, h).getContext("2d")!;
+        const img = ctx.createImageData(w, h);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) img.data.set([x * 4, y * 5, 128, 255], (y * w + x) * 4);
+        ctx.putImageData(img, 0, 0);
+        const blob = await ctx.canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+      },
+      [W, H] as const,
+    ),
+  );
+  const frame = {
+    ...photo("third-frame", "third frame"),
+    src: "https://vvhybe.com/art/photos/third-frame.jpg",
+    thumb: "https://vvhybe.com/art/photos/third-frame-thumb.jpg",
+  };
+  await page.route(LIST, (r) => json(r, { title: "stolen moments", photos: [frame] }));
+  await page.route("https://vvhybe.com/art/photos/*.jpg", (r) =>
+    r.fulfill({ status: 200, contentType: "image/jpeg", headers: CORS, body: jpeg }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing third frame" })).toBeVisible();
+  // a JPEG decodes near its gradient, not to it: the edit is worked out from what the canvas holds
+  await expect.poll(async () => (await pixel(page, 20, 30))[3]).toBe(255);
+  const before = await pixel(page, 20, 30);
+  const edit = (px: number[]) => {
+    const dst = new Uint8ClampedArray(4);
+    applyFilters(new Uint8ClampedArray(px), dst, { ...NEUTRAL, invert: 100 });
+    return Array.from(dst);
+  };
+  await slider(page, "invert").fill("100");
+  await expect.poll(() => pixel(page, 20, 30)).toEqual(edit(before));
+
+  const { name, file } = await save(page);
+  expect(name).toBe("third-frame-PL.jpg");
+  await expect(status(page)).toHaveText("Saved as third-frame-PL.jpg.");
+  expect([...file.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  const saved = await decode(page, file, "image/jpeg", [20, 30]);
+  expect([saved.width, saved.height]).toEqual([W, H]);
+  // a new JPEG is near the edit, and nowhere near the original
+  edit(before)
+    .slice(0, 3)
+    .forEach((v, i) => expect(Math.abs(saved.at[i] - v)).toBeLessThanOrEqual(16));
+  expect(Math.abs(saved.at[0] - before[0])).toBeGreaterThan(48);
+});
+
+test("a picture bigger than the lab works at is saved at its own size", async ({ page }) => {
+  await page.goto("/");
+  await expect(status(page)).toContainText("couldn't be reached");
+  const at = (x: number, y: number): [number, number, number] => [x % 256, y % 256, (x + y) % 256];
+  await page.getByLabel("open a picture").setInputFiles({
+    name: "big.png",
+    mimeType: "image/png",
+    buffer: png(2000, 500, at),
+  });
+  await expect(page.getByRole("img", { name: "editing big.png" })).toBeVisible();
+  // edited at no more than 1600 px a side
+  expect(await canvas(page).evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([1600, 400]);
+  await slider(page, "swap").fill("100");
+
+  const { name, file } = await save(page);
+  expect(name).toBe("big-PL.png");
+  const saved = await decode(page, file, "image/png", [1999, 499]);
+  const src = new Uint8ClampedArray([...at(1999, 499), 255]);
+  const dst = new Uint8ClampedArray(4);
+  applyFilters(src, dst, { ...NEUTRAL, swap: 100 });
+  expect(saved).toEqual({ width: 2000, height: 500, at: Array.from(dst) });
 });
 
 test("without vvhybe.com it says so, and offers a picture of your own", async ({ page }) => {
@@ -327,15 +420,13 @@ test("a picture of your own opens from a file, and saves", async ({ page }) => {
   await page.getByLabel("open a picture").setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: picture });
   await expect(page.getByRole("img", { name: "editing mine.png" })).toBeVisible();
   await expect(page.getByRole("img", { name: "editing mine.png" })).toHaveAccessibleDescription("");
-  expect(await pixel(page, 5, 5)).toEqual(asDrawn(5, 5));
+  await expect.poll(() => pixel(page, 5, 5)).toEqual(asDrawn(5, 5));
   await expect(page.getByText("Drop a picture here, or open one: it stays on your device.")).toBeVisible();
   await openRgb(page);
   await slider(page, "blue").fill("50");
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "save" }).click(),
-  ]);
-  expect(download.suggestedFilename()).toBe("mine-PL.png");
+  const { name, file } = await save(page);
+  expect(name).toBe("mine-PL.png");
+  expect((await decode(page, file, "image/png", [5, 5])).at).toEqual(expected(5, 5, { blue: 50 }));
 });
 
 test("tabbing to the file input shows on its label, and the stage's button opens it too", async ({ page }) => {
@@ -370,7 +461,7 @@ test("a picture of your own opens when it's dropped", async ({ page }) => {
   await page.dispatchEvent("[data-drop]", "dragover", { dataTransfer: dropped });
   await page.dispatchEvent("[data-drop]", "drop", { dataTransfer: dropped });
   await expect(page.getByRole("img", { name: "editing dropped.png" })).toBeVisible();
-  expect(await pixel(page, 40, 30)).toEqual(asDrawn(40, 30));
+  await expect.poll(() => pixel(page, 40, 30)).toEqual(asDrawn(40, 30));
 });
 
 test("a picture dropped anywhere on the page opens, and never takes the page away", async ({ page }) => {
