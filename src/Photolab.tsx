@@ -87,6 +87,7 @@ export function Photolab() {
   const [over, setOver] = useState(false);
   const [saving, setSaving] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const shown = useRef<ImageData | null>(null);
   // the latest picture asked for: one that finishes decoding after a newer one was asked for is dropped
   const asked = useRef(0);
@@ -299,13 +300,14 @@ export function Photolab() {
                     <>
                       <CloudUpload aria-hidden className="size-20 text-(--lab)" strokeWidth={1.5} />
                       <p className="text-base text-(--lab-ink)">drag and drop a picture here</p>
-                      <label
-                        htmlFor={fileInput}
-                        className={cx(TOOL, "cursor-pointer bg-(--lab-fill) text-white has-focus-visible:outline-2")}
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        className={cx(TOOL, "bg-(--lab-fill) text-white")}
                       >
                         <ImagePlus aria-hidden className="size-4" />
                         open a picture
-                      </label>
+                      </button>
                     </>
                   )}
                 </div>
@@ -377,25 +379,30 @@ export function Photolab() {
             </fieldset>
 
             <div className="grid grid-cols-[auto_auto_1fr] items-center gap-2">
-              <label
-                htmlFor={fileInput}
-                title="open a picture"
-                className={cx(TOOL, "cursor-pointer border border-edge has-focus-visible:outline-2")}
-              >
-                <ImagePlus aria-hidden className="size-4" />
-                open
-              </label>
+              {/* the input is out of sight, just before the label that stands for it and shows its focus */}
               <input
+                ref={fileRef}
                 id={fileInput}
                 type="file"
                 accept={TYPES.join(",")}
                 aria-label="open a picture"
-                className="sr-only"
+                className="peer sr-only"
                 onChange={(e) => {
                   openFile(e.target.files?.[0]);
                   e.target.value = ""; // so the same file again opens afresh
                 }}
               />
+              <label
+                htmlFor={fileInput}
+                title="open a picture"
+                className={cx(
+                  TOOL,
+                  "cursor-pointer border border-edge peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--lab)",
+                )}
+              >
+                <ImagePlus aria-hidden className="size-4" />
+                open
+              </label>
               <button
                 type="button"
                 aria-label="reset the filters"

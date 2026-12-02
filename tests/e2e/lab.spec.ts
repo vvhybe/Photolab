@@ -214,7 +214,7 @@ test("without vvhybe.com it says so, and offers a picture of your own", async ({
     "My photographs couldn't be reached from here. Open a picture of your own, or drop one.",
   );
   await expect(page.getByText("drag and drop a picture here")).toBeVisible();
-  await expect(page.locator("label", { hasText: "open a picture" })).toBeVisible();
+  await expect(page.locator("[data-drop]").getByRole("button", { name: "open a picture" })).toBeVisible();
   await expect(page.getByRole("group", { name: "my photographs" })).toHaveCount(0);
   await expect(slider(page, "swap")).toBeDisabled();
 });
@@ -249,6 +249,27 @@ test("a picture of your own opens from a file, and saves", async ({ page }) => {
     page.getByRole("button", { name: "save" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe("mine-PL.png");
+});
+
+test("tabbing to the file input shows on its label, and the stage's button opens it too", async ({ page }) => {
+  await page.goto("/");
+  await expect(status(page)).toContainText("couldn't be reached");
+  const input = page.locator('input[type="file"]');
+  const focused = () => input.evaluate((el) => el === document.activeElement);
+  for (let i = 0; i < 30 && !(await focused()); i++) await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  // the input itself is out of sight: the label that stands for it wears the focus
+  const label = page.locator(`label[for="${await input.getAttribute("id")}"]`);
+  await expect(label).toBeVisible();
+  await expect(label).toHaveCSS("outline-style", "solid");
+  await expect(label).toHaveCSS("outline-width", "2px");
+
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.locator("[data-drop]").getByRole("button", { name: "open a picture" }).click(),
+  ]);
+  await chooser.setFiles({ name: "chosen.png", mimeType: "image/png", buffer: picture });
+  await expect(page.getByRole("img", { name: "editing chosen.png" })).toBeVisible();
 });
 
 test("a picture of your own opens when it's dropped", async ({ page }) => {
