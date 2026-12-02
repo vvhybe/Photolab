@@ -1,114 +1,41 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="shortcut icon" href="src/imgs/logo.png" type="image/x-icon">
-    <link rel="stylesheet" href="styles/style.css">
-    <!-- Icons -->
-    <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-bold-rounded/css/uicons-bold-rounded.css">
-    <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-solid-rounded/css/uicons-solid-rounded.css">
-    <!-- google fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600&display=swap" rel="stylesheet">
-    <!-- filters script js -->
-    <script defer src="app/editor.js"></script>
-    <title>PhotoLab</title>
-</head>
-<body>
-    <!-- Using Custom Elements to create Photolab web app -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#070708" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#efece4" media="(prefers-color-scheme: light)" />
+    <title>photolab · a vvhybe app</title>
+    <meta
+      name="description"
+      content="A photo editor whose filters are plain arithmetic on the pixels, two of them my own. Opens on my photographs, or on a picture of yours that never leaves your device."
+    />
+    <link rel="canonical" href="https://photolab.vvhybe.app/" />
 
-    <photolab>
-        <lab>
-            <display>
-                <canvas></canvas>
-            </display>
-            <editor off>
-                <details open>
-                    <summary>Filters:</summary>
-                    <filters>
-                        <div>
-                            <h6>Brightness</h6>
-                            <input brightness type="range" value="50" min="0" max="100" adjust>
-                            <input type="number" value="50" min="0" max="100" filval>
-                        </div>
-        
-                        <div>
-                            <h6>Contrast</h6>
-                            <input contrast type="range" value="50" min="0" max="100" adjust>
-                            <input type="number" value="50" min="0" max="100" filval>
-                        </div>
-                        
-                        <div>
-                            <h6>Saturation</h6>
-                            <input saturation type="range" value="50" min="0" max="100" adjust>
-                            <input type="number" value="50" min="0" max="100" filval>
-                        </div>
-        
-                        <div>
-                            <h6>Gray Scale</h6>
-                            <input grayscale type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-        
-                        <div>
-                            <h6>Sepia</h6>
-                            <input sepia type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-        
-                        <div>
-                            <h6>Inversion</h6>
-                            <input invert type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-        
-                        <div class="newfltr" title="swap red by green, green by blue, blue by red">
-                            <h6>Swap</h6>
-                            <input swap type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-        
-                        <div class="newfltr" title="reflect is invert filter but in swap way">
-                            <h6>Reflect</h6>
-                            <input reflect type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-                    </filters>
-                </details>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="vvhybe.app" />
+    <meta property="og:title" content="photolab · a vvhybe app" />
+    <meta
+      property="og:description"
+      content="A photo editor whose filters are plain arithmetic on the pixels, two of them my own. Opens on my photographs, or on a picture of yours that never leaves your device."
+    />
+    <meta property="og:url" content="https://photolab.vvhybe.app/" />
+    <meta property="og:image" content="https://photolab.vvhybe.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A picture's red, green and blue pulled apart, beside the name photolab and three channel sliders"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
 
-                <details>
-                    <summary>RGB:</summary>
-                    <channels>
-                        <div>
-                            <h6>Red</h6>
-                            <input red type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-    
-                        <div>
-                            <h6>Green</h6>
-                            <input green type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-    
-                        <div>
-                            <h6>Blue</h6>
-                            <input blue type="range" value="0" min="0" max="100" adjust>
-                            <input type="number" value="0" min="0" max="100" filval>
-                        </div>
-                    </channels>
-                </details>
-
-                <action>
-                    <button reset-filters><i class="fi fi-br-refresh"></i></button>
-                    <a save download="" href="canvas">save  <i class="fi fi-sr-cloud-download-alt"></i></a>
-                </action>
-            </editor>
-        </lab>
-    </photolab>
-
-</body>
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body class="bg-bg text-fg antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
