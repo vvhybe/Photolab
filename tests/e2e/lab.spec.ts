@@ -320,6 +320,23 @@ test("a picture of your own opens when it's dropped", async ({ page }) => {
   expect(await pixel(page, 40, 30)).toEqual(asDrawn(40, 30));
 });
 
+test("a picture dropped anywhere on the page opens, and never takes the page away", async ({ page }) => {
+  await page.goto("/");
+  await expect(status(page)).toContainText("couldn't be reached");
+  // on the frame's header, outside the lab: a browser left alone would open the file in place of the app
+  const kept = await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "anywhere.png", { type: "image/png" }));
+    const at = document.querySelector("header")!;
+    const fire = (type: string) =>
+      !at.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+    return { dragenter: fire("dragenter"), dragover: fire("dragover"), drop: fire("drop") };
+  }, picture.toString("base64"));
+  expect(kept).toEqual({ dragenter: true, dragover: true, drop: true });
+  await expect(page.getByRole("img", { name: "editing anywhere.png" })).toBeVisible();
+});
+
 test("a file that isn't a picture is turned away, with why", async ({ page }) => {
   await page.goto("/");
   await page

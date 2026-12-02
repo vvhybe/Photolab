@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -129,19 +128,58 @@ export function Photolab() {
     [open],
   );
 
-  const openFile = (file: File | undefined) => {
-    if (!file) return;
-    if (!TYPES.includes(file.type)) {
-      setNotice(`${file.name} isn't a picture photolab can open (png, jpeg, webp, gif, svg, bmp, ico).`);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    void open(url, { title: file.name, name: stem(file.name), type: file.type }).then((opened) => {
-      if (!opened) return URL.revokeObjectURL(url);
-      if (local.current) URL.revokeObjectURL(local.current);
-      local.current = url;
-    });
-  };
+  const openFile = useCallback(
+    (file: File | undefined) => {
+      if (!file) return;
+      if (!TYPES.includes(file.type)) {
+        setNotice(`${file.name} isn't a picture photolab can open (png, jpeg, webp, gif, svg, bmp, ico).`);
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      void open(url, { title: file.name, name: stem(file.name), type: file.type }).then((opened) => {
+        if (!opened) return URL.revokeObjectURL(url);
+        if (local.current) URL.revokeObjectURL(local.current);
+        local.current = url;
+      });
+    },
+    [open],
+  );
+
+  // A picture dropped anywhere on the page opens, as it does in vplayer: left alone, a browser would open a
+  // file dropped outside the lab in place of the app. Files only: dropped text or a link isn't a picture.
+  useEffect(() => {
+    const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+    // enter and leave come in pairs, one for every element crossed: the page is left when they even out
+    let depth = 0;
+    const onEnter = (e: DragEvent) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      depth++;
+      setOver(true);
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!carriesFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setOver(false);
+    };
+    const onOver = (e: DragEvent) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setOver(false);
+      openFile(e.dataTransfer?.files[0]);
+    };
+    const on = { dragenter: onEnter, dragleave: onLeave, dragover: onOver, drop: onDrop };
+    for (const [type, fn] of Object.entries(on)) window.addEventListener(type, fn as EventListener);
+    return () => {
+      for (const [type, fn] of Object.entries(on)) window.removeEventListener(type, fn as EventListener);
+    };
+  }, [openFile]);
 
   // my photographs: their list from vvhybe.com, and the first of them on the board
   useEffect(() => {
@@ -252,30 +290,10 @@ export function Photolab() {
     onBlur: () => setHeld((h) => ({ ...h, key: false })),
   };
 
-  // files only: dropped text or a link isn't a picture to open
-  const carriesFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
-
   const neutral = isNeutral(settings);
 
   return (
-    <div
-      className={cx("w-full max-w-6xl font-ui", HUES)}
-      onDragOver={(e) => {
-        if (!carriesFiles(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-        setOver(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(e) => {
-        if (!carriesFiles(e)) return;
-        e.preventDefault();
-        setOver(false);
-        openFile(e.dataTransfer.files[0]);
-      }}
-    >
+    <div className={cx("w-full max-w-6xl font-ui", HUES)}>
       {/* 2022's board: a blue edge, its name on it */}
       <div className="relative mt-5 rounded-3xl border-2 border-(--lab) p-3 pt-8 sm:p-4 sm:pt-9">
         <h2 className="absolute -top-[1.15rem] left-1/2 -translate-x-1/2 rounded-full border-2 border-(--lab) bg-bg px-5 py-1 text-lg font-semibold whitespace-nowrap text-(--lab-ink)">
