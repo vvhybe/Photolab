@@ -179,6 +179,32 @@ test("press and hold shows the original; let go and the edit comes back, by poin
   await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
 });
 
+test("with no pointer to hold, a click on the button turns the original on and off", async ({ page }) => {
+  await serveVvhybe(page);
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "editing first light" })).toBeVisible();
+  await slider(page, "invert").fill("100");
+  const edited = expected(20, 20, { invert: 100 });
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+  const hold = page.getByRole("button", { name: "hold to see the original" });
+
+  // a click with no press behind it: what a screen reader's browse mode, voice control or a switch sends
+  await hold.dispatchEvent("click");
+  await expect(hold).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: "the original of first light" })).toBeVisible();
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(asDrawn(20, 20));
+  await hold.dispatchEvent("click");
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+
+  // a press and a let-go, by mouse or by key, leaves nothing held
+  await hold.click();
+  await hold.press("Enter");
+  await hold.press(" ");
+  await expect(hold).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => pixel(page, 20, 20)).toEqual(edited);
+});
+
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
 

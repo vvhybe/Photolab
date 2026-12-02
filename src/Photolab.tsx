@@ -82,9 +82,9 @@ export function Photolab() {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [picture, setPicture] = useState<Picture | null>(null);
   const [settings, setSettings] = useState<Settings>(NEUTRAL);
-  // held by a pointer, or by a key: either shows the original
-  const [held, setHeld] = useState({ pointer: false, key: false });
-  const peek = held.pointer || held.key;
+  // held by a pointer or by a key, or turned on by a click with nothing held: any shows the original
+  const [held, setHeld] = useState({ pointer: false, key: false, click: false });
+  const peek = held.pointer || held.key || held.click;
   const [notice, setNotice] = useState("");
   const [over, setOver] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -109,6 +109,8 @@ export function Photolab() {
       if (n !== asked.current) return false;
       setPicture(next);
       setNotice("");
+      // a new picture comes in edited, whatever was turned on for the last
+      setHeld((h) => ({ ...h, click: false }));
       return true;
     } catch {
       if (n === asked.current)
@@ -288,6 +290,12 @@ export function Photolab() {
     },
     // a key let go elsewhere never comes back here
     onBlur: () => setHeld((h) => ({ ...h, key: false })),
+    // A click with no press behind it (detail 0) is what a screen reader's browse mode, voice control or a
+    // switch sends: with nothing to hold, it turns the original on, and the next turns it off. A key's own
+    // click never comes: its keydown and keyup are taken above.
+    onClick: (e: MouseEvent) => {
+      if (e.detail === 0) setHeld((h) => ({ ...h, click: !h.click }));
+    },
   };
 
   const neutral = isNeutral(settings);
