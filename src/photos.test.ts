@@ -71,6 +71,25 @@ describe("the list of my photographs", () => {
     expect(list.map((p) => p.slug)).toEqual(["fine"]);
   });
 
+  it("takes pictures only from vvhybe.com's photographs, and pages only from its atelier", () => {
+    const list = readList({
+      photos: [
+        photo({ slug: "cdn", src: "https://vvhybe.com/cdn-cgi/image/width=1200/art/photos/all-legs.jpg" }),
+        photo({ slug: "trace", thumb: "https://vvhybe.com/cdn-cgi/trace" }),
+        photo({ slug: "sibling", src: "https://vvhybe.com/art/photos-old/all-legs.jpg" }),
+        photo({ slug: "up", src: "https://vvhybe.com/art/photos/../secret.jpg" }),
+        photo({ slug: "up-encoded", thumb: "https://vvhybe.com/art/photos/%2e%2e/secret.jpg" }),
+        photo({ slug: "the-folder", src: "https://vvhybe.com/art/photos/" }),
+        photo({ slug: "port", src: "https://vvhybe.com:8443/art/photos/all-legs.jpg" }),
+        photo({ slug: "user", src: "https://someone@vvhybe.com/art/photos/all-legs.jpg" }),
+        photo({ slug: "work", page: "https://vvhybe.com/work/" }),
+        photo({ slug: "atelier-sibling", page: "https://vvhybe.com/atelier-old/#moment-all-legs" }),
+        photo({ slug: "fine" }),
+      ],
+    });
+    expect(list.map((p) => p.slug)).toEqual(["fine"]);
+  });
+
   it("names a photograph by its title when it has no words of its own, and needs no roll", () => {
     const [p] = readList({ photos: [photo({ alt: undefined, roll: undefined })] });
     expect(p.alt).toBe("all legs");
